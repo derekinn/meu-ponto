@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, CheckSquare, Save, Loader2, DollarSign, Calculator, TrendingDown, LogIn, LogOut, User, Clock, Mail, Lock, Moon, Sun } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CheckSquare, Save, Loader2, DollarSign, Calculator, TrendingDown, LogIn, LogOut, User, Clock, Mail, Lock, Moon, Sun, Settings, X } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
-import { getFirestore, doc, setDoc, onSnapshot } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, onSnapshot, getDoc } from 'firebase/firestore';
 
 // --- CONFIGURAÇÃO DO FIREBASE ---
 const firebaseConfig = {
@@ -19,12 +19,15 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const appId = "meu-ponto-oficial";
 
-// --- CONSTANTES DE CÁLCULO ---
-const BASE_DAILY_VALUE_NORMAL = 78.00; 
-const HOURLY_RATE = 8.10; 
-const NIGHT_SHIFT_ADDITIONAL = 0.20; 
-const DISCOUNT_RATE = 0.11; 
+// --- VALORES PADRÃO (Usados se o usuário não configurar) ---
+const DEFAULT_CONFIG = {
+  dailyValue: 78.00,
+  hourlyRate: 8.10,
+};
 
+// --- CONSTANTES FIXAS (Regras para todos) ---
+const NIGHT_SHIFT_ADDITIONAL = 0.20; // 20%
+const DISCOUNT_RATE = 0.11;          // 11%
 const WEEKDAY_EXTRA_DURATION = 2.2; 
 const WEEKEND_DURATION = 7.5; 
 
@@ -35,7 +38,15 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   
-  // Estado do Modo Noturno (Lê do localStorage se existir)
+  // Configurações Financeiras do Usuário
+  const [userConfig, setUserConfig] = useState(DEFAULT_CONFIG);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+
+  // Inputs temporários para edição de valores
+  const [customDaily, setCustomDaily] = useState(DEFAULT_CONFIG.dailyValue.toString());
+  const [customHourly, setCustomHourly] = useState(DEFAULT_CONFIG.hourlyRate.toString());
+
+  // Estado do Modo Noturno
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem('darkMode');
     return saved === 'true';
@@ -47,24 +58,54 @@ export default function App() {
   const [isRegistering, setIsRegistering] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  // 1. Monitorar Autenticação e Tema
+  // 1. Monitorar Autenticação
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
-      setLoading(false);
+      if (!currentUser) setLoading(false);
     });
     return () => unsubscribe();
   }, []);
 
-  // Efeito para "pintar" o fundo do navegador (Remove bordas brancas)
+  // Efeito do Tema
   useEffect(() => {
     localStorage.setItem('darkMode', darkMode);
     if (darkMode) {
-      document.body.style.backgroundColor = '#020617'; // slate-950
+      document.body.style.backgroundColor = '#020617';
     } else {
-      document.body.style.backgroundColor = '#f9fafb'; // gray-50
+      document.body.style.backgroundColor = '#f9fafb';
     }
   }, [darkMode]);
+
+  // Carregar configurações do usuário (com proteção de erro)
+  useEffect(() => {
+    if (!user) return;
+
+    const fetchSettings = async () => {
+      try {
+        const docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'financial');
+        const docSnap = await getDoc(docRef);
+        
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          setUserConfig({
+            dailyValue: Number(data.dailyValue) || DEFAULT_CONFIG.dailyValue,
+            hourlyRate: Number(data.hourlyRate) || DEFAULT_CONFIG.hourlyRate,
+          });
+          // Atualiza os inputs do modal
+          setCustomDaily(data.dailyValue);
+          setCustomHourly(data.hourlyRate);
+        } else {
+          setUserConfig(DEFAULT_CONFIG);
+        }
+      } catch (error) {
+        console.error("Erro ao carregar configs (usando padrão):", error);
+        setUserConfig(DEFAULT_CONFIG);
+      }
+    };
+
+    fetchSettings();
+  }, [user]);
 
   const handleEmailLogin = async (e) => {
     e.preventDefault();
@@ -81,19 +122,50 @@ export default function App() {
     e.preventDefault();
     setAuthError('');
     try {
-      await createUserWithEmailAndPassword(auth, email, password);
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const newUser = userCredential.user;
+
+      // Salvar as configurações personalizadas no momento do cadastro
+      const newConfig = {
+        dailyValue: parseFloat(customDaily.replace(',', '.')) || DEFAULT_CONFIG.dailyValue,
+        hourlyRate: parseFloat(customHourly.replace(',', '.')) || DEFAULT_CONFIG.hourlyRate,
+      };
+
+      // Tenta salvar no banco
+      await setDoc(doc(db, 'artifacts', appId, 'users', newUser.uid, 'settings', 'financial'), newConfig);
+      
+      setUserConfig(newConfig);
+
     } catch (error) {
       console.error("Erro cadastro:", error);
       setAuthError('Erro ao criar conta (min 6 digitos).');
     }
   };
 
+  const handleSaveSettings = async () => {
+    if (!user) return;
+    const newConfig = {
+      dailyValue: parseFloat(customDaily.replace(',', '.')) || 0,
+      hourlyRate: parseFloat(customHourly.replace(',', '.')) || 0,
+    };
+
+    try {
+      await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'financial'), newConfig);
+      setUserConfig(newConfig);
+      setShowSettingsModal(false);
+      alert("Valores atualizados!");
+    } catch (error) {
+      alert("Erro ao salvar. Verifique sua conexão.");
+    }
+  };
+
   const handleLogout = async () => {
     await signOut(auth);
     setWorkData({}); 
+    setUserConfig(DEFAULT_CONFIG);
   };
 
-  // 2. Carregar dados
+  // 2. Carregar dados de ponto
   useEffect(() => {
     if (!user) return;
     const docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'timesheet', 'main');
@@ -104,7 +176,10 @@ export default function App() {
         setWorkData({});
       }
       setLoading(false);
-    }, (error) => setLoading(false));
+    }, (error) => {
+        console.error("Erro permissão:", error);
+        setLoading(false);
+    });
     return () => unsubscribe();
   }, [user]);
 
@@ -121,7 +196,7 @@ export default function App() {
     }
   };
 
-  // --- CÁLCULOS FINANCEIROS ---
+  // --- CÁLCULOS FINANCEIROS (DINÂMICOS) ---
   const calculateDailyEarnings = (date, entry) => {
     if (!entry) return 0;
     const dayOfWeek = date.getDay();
@@ -130,27 +205,31 @@ export default function App() {
     const isWeekend = isSaturday || isSunday;
     let total = 0;
 
+    // USA OS VALORES DO USUÁRIO
+    const RATE = userConfig.hourlyRate;
+    const DAILY = userConfig.dailyValue;
+
     if (entry.weekendWork && isWeekend) {
       const nightHours = 1.5; 
       if (isSaturday) {
-        const tier1 = 2 * HOURLY_RATE * 1.5;
-        const tier2 = 2 * HOURLY_RATE * 1.6;
-        const tier3 = 3.5 * HOURLY_RATE * 2.0;
-        const nightAd = nightHours * HOURLY_RATE * 2.0 * NIGHT_SHIFT_ADDITIONAL;
+        const tier1 = 2 * RATE * 1.5;
+        const tier2 = 2 * RATE * 1.6;
+        const tier3 = 3.5 * RATE * 2.0;
+        const nightAd = nightHours * RATE * 2.0 * NIGHT_SHIFT_ADDITIONAL;
         total += tier1 + tier2 + tier3 + nightAd;
       } else if (isSunday) {
-        const baseVal = 7.5 * HOURLY_RATE * 2.0;
-        const nightAd = nightHours * HOURLY_RATE * 2.0 * NIGHT_SHIFT_ADDITIONAL;
+        const baseVal = 7.5 * RATE * 2.0;
+        const nightAd = nightHours * RATE * 2.0 * NIGHT_SHIFT_ADDITIONAL;
         total += baseVal + nightAd;
       }
     }
 
     if (!isWeekend) {
-      if (entry.worked) total += BASE_DAILY_VALUE_NORMAL;
+      if (entry.worked) total += DAILY;
       if (entry.overtime) {
         const extraHours = WEEKDAY_EXTRA_DURATION; 
-        const overtimeRate = 1.5;
-        const extraVal = extraHours * HOURLY_RATE * overtimeRate;
+        const overtimeRate = 1.5; // 50%
+        const extraVal = extraHours * RATE * overtimeRate;
         const nightVal = extraVal * NIGHT_SHIFT_ADDITIONAL; 
         total += (extraVal + nightVal);
       }
@@ -162,7 +241,8 @@ export default function App() {
     if (!entry) return 0;
     const total = calculateDailyEarnings(date, entry);
     if (!entry.weekendWork && entry.worked) {
-      return Math.max(0, total - BASE_DAILY_VALUE_NORMAL);
+      // Subtrai o valor diário do usuário para achar só a extra
+      return Math.max(0, total - userConfig.dailyValue);
     }
     return total;
   };
@@ -238,7 +318,7 @@ export default function App() {
       
       return acc;
     }, { workedDays: 0, overtimeDays: 0, weekendDays: 0, totalEarnings: 0, totalExtraHours: 0, totalExtraValue: 0 });
-  }, [workData, days]);
+  }, [workData, days, userConfig]); // Recalcula quando a config muda
 
   const totalDiscount = stats.totalEarnings * DISCOUNT_RATE;
   const netEarnings = stats.totalEarnings - totalDiscount;
@@ -273,7 +353,7 @@ export default function App() {
             {isRegistering ? 'Criar Nova Conta' : 'Controle Financeiro'}
           </h2>
           <p className={`text-center mb-6 text-sm ${darkMode ? 'text-slate-400' : 'text-gray-500'}`}>
-            {isRegistering ? 'Crie sua conta para salvar seus dados.' : 'Entre com seu e-mail e senha.'}
+            {isRegistering ? 'Preencha seus dados para começar.' : 'Entre com seu e-mail e senha.'}
           </p>
 
           <form onSubmit={isRegistering ? handleRegister : handleEmailLogin} className="space-y-4">
@@ -307,10 +387,32 @@ export default function App() {
               </div>
             </div>
 
+            {/* SEÇÃO DE VALORES PERSONALIZADOS (NO CADASTRO) */}
+            {isRegistering && (
+              <div className={`p-4 rounded-lg border ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-blue-50 border-blue-100'}`}>
+                <h3 className={`text-sm font-bold mb-3 flex items-center gap-2 ${darkMode ? 'text-blue-300' : 'text-blue-800'}`}>
+                  <DollarSign className="w-4 h-4" /> Valores do Contrato
+                </h3>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs mb-1 opacity-70">Valor Dia (R$)</label>
+                    <input type="number" step="0.01" value={customDaily} onChange={(e) => setCustomDaily(e.target.value)}
+                      className={`w-full p-2 border rounded text-sm ${darkMode ? 'bg-slate-900 border-slate-600' : 'bg-white border-gray-300'}`} />
+                  </div>
+                  <div>
+                    <label className="block text-xs mb-1 opacity-70">Valor Hora (R$)</label>
+                    <input type="number" step="0.01" value={customHourly} onChange={(e) => setCustomHourly(e.target.value)}
+                      className={`w-full p-2 border rounded text-sm ${darkMode ? 'bg-slate-900 border-slate-600' : 'bg-white border-gray-300'}`} />
+                  </div>
+                </div>
+                <p className="text-[10px] mt-2 opacity-60 text-center">Deixe como está para usar os valores padrão.</p>
+              </div>
+            )}
+
             {authError && <p className="text-red-500 text-sm text-center bg-red-50/10 p-2 rounded">{authError}</p>}
 
             <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg transition shadow-md">
-              {isRegistering ? 'Cadastrar' : 'Entrar'}
+              {isRegistering ? 'Criar Conta e Salvar' : 'Entrar'}
             </button>
           </form>
 
@@ -329,39 +431,63 @@ export default function App() {
 
   // --- TELA PRINCIPAL ---
   return (
-    // Usa min-h-[100dvh] para corrigir problemas de altura no mobile
-    // Remove padding externo (p-0) no mobile para parecer app nativo
     <div className={`min-h-[100dvh] md:p-4 font-sans transition-colors duration-300 ${darkMode ? 'bg-slate-950 text-slate-200' : 'bg-gray-50 text-gray-800'}`}>
       
-      {/* Container Principal: Full width no mobile, card centralizado no desktop */}
+      {/* MODAL DE CONFIGURAÇÕES */}
+      {showSettingsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className={`p-6 rounded-xl shadow-2xl max-w-sm w-full border relative ${darkMode ? 'bg-slate-900 border-slate-700' : 'bg-white border-gray-200'}`}>
+            <button onClick={() => setShowSettingsModal(false)} className="absolute top-4 right-4 opacity-50 hover:opacity-100"><X className="w-5 h-5"/></button>
+            <h3 className="text-lg font-bold mb-4 flex items-center gap-2"><Settings className="w-5 h-5 text-blue-500"/> Configurar Valores</h3>
+            
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium mb-1">Valor Dia (R$)</label>
+                  <input type="number" step="0.01" value={customDaily} onChange={(e) => setCustomDaily(e.target.value)}
+                    className={`w-full p-2 border rounded-lg ${darkMode ? 'bg-slate-800 border-slate-600' : 'bg-gray-50 border-gray-300'}`} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Valor Hora (R$)</label>
+                  <input type="number" step="0.01" value={customHourly} onChange={(e) => setCustomHourly(e.target.value)}
+                    className={`w-full p-2 border rounded-lg ${darkMode ? 'bg-slate-800 border-slate-600' : 'bg-gray-50 border-gray-300'}`} />
+                </div>
+              </div>
+              
+              <button onClick={handleSaveSettings} className="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 rounded-lg mt-2 transition">
+                Salvar Novos Valores
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className={`w-full md:max-w-6xl mx-auto shadow-none md:shadow-xl md:rounded-xl overflow-hidden border-b md:border transition-colors ${darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-gray-200'}`}>
         
         {/* Header */}
         <div className={`p-4 md:p-6 transition-colors ${darkMode ? 'bg-slate-900' : 'bg-slate-800'} text-white`}>
-          
-          {/* Top Row: Title + Controls */}
           <div className="flex flex-col md:flex-row items-center justify-between mb-6 gap-4">
             <h1 className="text-xl md:text-2xl font-bold flex items-center gap-2">
               <Calculator className="w-6 h-6 md:w-8 md:h-8 text-green-400" />
               Controle Financeiro
             </h1>
             
-            {/* Controls Group */}
             <div className="flex flex-wrap justify-center items-center gap-2 md:gap-3 w-full md:w-auto">
-              
-              {/* Botão Modo Noturno (Sempre Visível) */}
               <button onClick={() => setDarkMode(!darkMode)} className="p-2 rounded-lg bg-slate-700/50 hover:bg-slate-600 transition text-yellow-400 border border-slate-600">
                 {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
               </button>
 
-              {/* User Info */}
+              {/* Botão de Configurações */}
+              <button onClick={() => setShowSettingsModal(true)} className="p-2 rounded-lg bg-slate-700/50 hover:bg-slate-600 transition text-blue-300 border border-slate-600" title="Alterar Valores">
+                <Settings className="w-5 h-5" />
+              </button>
+
               <div className="flex items-center gap-2 bg-slate-700/50 px-3 py-1.5 rounded-lg border border-slate-600 flex-1 md:flex-none justify-center">
                 <User className="w-4 h-4 text-green-400" />
                 <span className="text-xs font-bold max-w-[100px] md:max-w-[150px] truncate">{user.email}</span>
                 <button onClick={handleLogout} className="ml-2 hover:text-red-300 transition" title="Sair"><LogOut className="w-4 h-4"/></button>
               </div>
 
-              {/* Navegação Mês */}
               <div className="flex items-center gap-2 bg-slate-700 rounded-lg p-1 shadow-inner">
                 <button onClick={() => changeMonth(-1)} className="p-2 hover:bg-slate-600 rounded-md"><ChevronLeft className="w-5 h-5" /></button>
                 <span className="font-semibold w-24 md:w-32 text-center text-sm uppercase">{monthNames[currentMonth]}</span>
@@ -458,40 +584,24 @@ export default function App() {
                     <td className={`p-3 text-center font-bold ${darkMode ? 'text-slate-400' : 'text-slate-700'}`}>{date.getDate()}</td>
                     <td className={`p-3 font-medium ${isWeekend ? 'text-orange-500' : (darkMode ? 'text-slate-500' : 'text-slate-600')}`}>{getDayName(date)}</td>
                     
-                    {/* Checkboxes */}
                     <td className="p-3 text-center">{isWeekend ? (<div className={`w-5 h-5 mx-auto rounded border flex items-center justify-center opacity-50 cursor-not-allowed ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-gray-200 border-gray-300'}`}><span className="block w-3 h-[1px] bg-gray-400 rotate-45"></span></div>) : (<input type="checkbox" checked={entry.worked} onChange={() => toggleDay(date, 'worked')} className="w-5 h-5 rounded border-gray-300 text-blue-600 cursor-pointer" />)}</td>
                     <td className="p-3 text-center">{isWeekend ? (<div className={`w-5 h-5 mx-auto rounded border flex items-center justify-center opacity-50 cursor-not-allowed ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-gray-200 border-gray-300'}`}><span className="block w-3 h-[1px] bg-gray-400 rotate-45"></span></div>) : (<input type="checkbox" checked={entry.overtime} onChange={() => toggleDay(date, 'overtime')} className="w-5 h-5 rounded border-gray-300 text-yellow-500 cursor-pointer" />)}</td>
                     <td className="p-3 text-center">{isWeekend ? (<input type="checkbox" checked={entry.weekendWork} onChange={() => toggleDay(date, 'weekendWork')} className="w-5 h-5 rounded border-orange-300 text-orange-600 cursor-pointer" />) : (<span className="text-gray-300">-</span>)}</td>
                     
-                    {/* Qtd Extra */}
                     <td className={`p-3 text-right font-mono font-bold ${darkMode ? 'text-indigo-400 bg-indigo-900/10' : 'text-indigo-700 bg-indigo-50/30'}`}>
-                        {extraHours > 0 ? (
-                            <span>+{extraHours.toFixed(1)}h</span>
-                        ) : (
-                            <span className="text-gray-500/50">-</span>
-                        )}
+                        {extraHours > 0 ? <span>+{extraHours.toFixed(1)}h</span> : <span className="text-gray-500/50">-</span>}
                     </td>
 
-                    {/* Valor Dia */}
                     <td className={`p-3 text-right font-mono font-semibold ${darkMode ? 'text-slate-300' : 'text-slate-700'}`}>
                       {dayValue > 0 ? (
                         <span className={`px-2 py-1 rounded text-xs ${darkMode ? 'bg-green-900/30 text-green-400' : 'bg-green-100 text-green-800'}`}>
                           R$ {dayValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                         </span>
-                      ) : (
-                        <span className="text-gray-500/50">-</span>
-                      )}
+                      ) : <span className="text-gray-500/50">-</span>}
                     </td>
 
-                    {/* Obs */}
                     <td className="p-3">
-                      <input 
-                        type="text" 
-                        value={entry.notes} 
-                        onChange={(e) => handleNoteChange(date, e.target.value)} 
-                        onBlur={(e) => handleNoteBlur(date, e.target.value)} 
-                        className={`w-full bg-transparent border-b outline-none text-xs py-1 transition-colors ${darkMode ? 'border-transparent focus:border-blue-500 text-slate-400 focus:text-white' : 'border-transparent focus:border-blue-300 text-gray-500'}`} 
-                      />
+                      <input type="text" value={entry.notes} onChange={(e) => handleNoteChange(date, e.target.value)} onBlur={(e) => handleNoteBlur(date, e.target.value)} className={`w-full bg-transparent border-b outline-none text-xs py-1 transition-colors ${darkMode ? 'border-transparent focus:border-blue-500 text-slate-400 focus:text-white' : 'border-transparent focus:border-blue-300 text-gray-500'}`} />
                     </td>
                   </tr>
                 );
@@ -500,9 +610,8 @@ export default function App() {
           </table>
         </div>
         
-        {/* Footer */}
         <div className={`p-3 border-t flex justify-between items-center text-[10px] ${darkMode ? 'bg-slate-900 border-slate-800 text-slate-600' : 'bg-gray-50 border-gray-200 text-gray-400'}`}>
-          <span>Controle Completo v2.0</span>
+          <span>Controle v3.2 (Custom Value)</span>
           <span>ID: {user?.uid?.slice(0, 6)}</span>
         </div>
       </div>
