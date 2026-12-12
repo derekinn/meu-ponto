@@ -3,13 +3,19 @@ import { Loader2 } from 'lucide-react';
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { doc, setDoc, onSnapshot, getDoc } from 'firebase/firestore';
 import { auth, db, APP_ID } from './firebase';
-import { VALORES_PADRAO, DIA_VAZIO, chaveDoDia, ehFimDeSemana, lerNumero } from './calculos';
+import { SALARIO_PADRAO, TURNO_PADRAO, TURNOS, DIA_VAZIO, chaveDoDia, chaveDoMes, ehFimDeSemana, lerNumero, moeda, turnoDoMes } from './calculos';
 import Login from './components/Login';
 import Folha from './components/Folha';
 import Valores from './components/Valores';
 
 const docValores = (uid) => doc(db, 'artifacts', APP_ID, 'users', uid, 'settings', 'financial');
 const docPonto = (uid) => doc(db, 'artifacts', APP_ID, 'users', uid, 'timesheet', 'main');
+
+// salary: salário mensal; shift: último turno escolhido; shiftByMonth: turno de cada mês ("2026-12": "noturno").
+const VALORES_PADRAO = { salary: SALARIO_PADRAO, shift: TURNO_PADRAO, shiftByMonth: {} };
+// Mesmo limite das regras do Firestore (firestore.rules).
+const SALARIO_MAXIMO = 100000;
+const salarioValido = (valor) => valor > 0 && valor < SALARIO_MAXIMO;
 
 export default function App() {
   const [mes, setMes] = useState(() => new Date());
@@ -21,8 +27,7 @@ export default function App() {
   // Valores do contrato do usuário
   const [valores, setValores] = useState(VALORES_PADRAO);
   const [mostrarValores, setMostrarValores] = useState(false);
-  const [valorDia, setValorDia] = useState(String(VALORES_PADRAO.dailyValue));
-  const [valorHora, setValorHora] = useState(String(VALORES_PADRAO.hourlyRate));
+  const [salario, setSalario] = useState(moeda(SALARIO_PADRAO));
   const [erroValores, setErroValores] = useState('');
 
   // Tema escuro (fica guardado no navegador)
@@ -53,12 +58,14 @@ export default function App() {
       .then((snap) => {
         if (!snap.exists()) { setValores(VALORES_PADRAO); return; }
         const dados = snap.data();
-        setValores({
-          dailyValue: Number(dados.dailyValue) || VALORES_PADRAO.dailyValue,
-          hourlyRate: Number(dados.hourlyRate) || VALORES_PADRAO.hourlyRate,
-        });
-        setValorDia(String(dados.dailyValue));
-        setValorHora(String(dados.hourlyRate));
+        // Contas antigas tinham "valor do dia" e "valor da hora"; agora vale o salário.
+        const novos = {
+          salary: Number(dados.salary) || SALARIO_PADRAO,
+          shift: TURNOS[dados.shift] ? dados.shift : TURNO_PADRAO,
+          shiftByMonth: dados.shiftByMonth || {},
+        };
+        setValores(novos);
+        setSalario(moeda(novos.salary));
       })
       .catch((erro) => {
         console.error('Erro ao carregar os valores (usando o padrão):', erro);
@@ -97,10 +104,8 @@ export default function App() {
     try {
       if (criandoConta) {
         const { user } = await createUserWithEmailAndPassword(auth, email, senha);
-        const novos = {
-          dailyValue: lerNumero(valorDia) || VALORES_PADRAO.dailyValue,
-          hourlyRate: lerNumero(valorHora) || VALORES_PADRAO.hourlyRate,
-        };
+        const digitado = lerNumero(salario);
+        const novos = { ...VALORES_PADRAO, salary: salarioValido(digitado) ? digitado : SALARIO_PADRAO };
         await setDoc(docValores(user.uid), novos);
         setValores(novos);
       } else {
@@ -125,16 +130,15 @@ export default function App() {
 
   const salvarValores = async () => {
     if (!usuario) return;
-    const dia = lerNumero(valorDia);
-    const hora = lerNumero(valorHora);
-    if (!(dia > 0) || !(hora > 0)) {
-      setErroValores('Informe valores maiores que zero, por exemplo 78,00.');
+    const novo = lerNumero(salario);
+    if (!salarioValido(novo)) {
+      setErroValores('Informe um salário entre zero e 100.000, por exemplo 1890,00.');
       return;
     }
     try {
-      const novos = { dailyValue: dia, hourlyRate: hora };
-      await setDoc(docValores(usuario.uid), novos);
-      setValores(novos);
+      await setDoc(docValores(usuario.uid), { salary: novo }, { merge: true });
+      setValores((atuais) => ({ ...atuais, salary: novo }));
+      setSalario(moeda(novo));
       setErroValores('');
       setMostrarValores(false);
     } catch {
@@ -142,10 +146,26 @@ export default function App() {
     }
   };
 
+  // Turno do mês que está na tela; também vira o padrão dos próximos meses.
+  const escolherTurno = async (turno) => {
+    if (!usuario) return;
+    const chaveMes = chaveDoMes(mes);
+    setValores((atuais) => ({ ...atuais, shift: turno, shiftByMonth: { ...atuais.shiftByMonth, [chaveMes]: turno } }));
+    setEstadoSalvar('salvando');
+    try {
+      await setDoc(docValores(usuario.uid), { shift: turno, shiftByMonth: { [chaveMes]: turno } }, { merge: true });
+      setEstadoSalvar('salvo');
+    } catch (erro) {
+      console.error('Erro ao salvar o turno:', erro);
+      setEstadoSalvar('erro');
+    }
+  };
+
   const fecharValores = useCallback(() => {
     setMostrarValores(false);
     setErroValores('');
-  }, []);
+    setSalario(moeda(valores.salary)); // desfaz o que foi digitado sem salvar
+  }, [valores.salary]);
 
   const marcar = (data, campo) => {
     const fds = ehFimDeSemana(data);
@@ -155,7 +175,7 @@ export default function App() {
     const atual = registros[chave] || DIA_VAZIO;
     const ligado = !atual[campo];
     const registro = { ...atual, [campo]: ligado };
-    // Extra até 05h já conta o dia normal; desmarcar o normal tira a extra.
+    // Marcar a extra já conta o dia normal; desmarcar o normal tira a extra.
     if (campo === 'overtime' && ligado) registro.worked = true;
     if (campo === 'worked' && !ligado) registro.overtime = false;
 
@@ -191,7 +211,7 @@ export default function App() {
         email={email} setEmail={setEmail} senha={senha} setSenha={setSenha}
         criandoConta={criandoConta}
         setCriandoConta={(v) => { setCriandoConta(v); setErroLogin(''); }}
-        valorDia={valorDia} setValorDia={setValorDia} valorHora={valorHora} setValorHora={setValorHora}
+        salario={salario} setSalario={setSalario}
         erro={erroLogin} enviando={enviando} onEnviar={entrar}
         escuro={escuro} onTema={() => setEscuro(!escuro)}
       />
@@ -204,6 +224,7 @@ export default function App() {
         email={usuario.email}
         mes={mes} onMudarMes={mudarMes} onIrParaHoje={() => setMes(new Date())}
         registros={registros} valores={valores}
+        turno={turnoDoMes(mes, valores)} onTurno={escolherTurno}
         onMarcar={marcar} onNota={mudarNota} onNotaSalvar={salvarNota}
         estadoSalvar={estadoSalvar}
         escuro={escuro} onTema={() => setEscuro(!escuro)}
@@ -211,8 +232,7 @@ export default function App() {
       />
       {mostrarValores && (
         <Valores
-          valorDia={valorDia} setValorDia={setValorDia}
-          valorHora={valorHora} setValorHora={setValorHora}
+          salario={salario} setSalario={setSalario}
           erro={erroValores} onSalvar={salvarValores} onFechar={fecharValores}
         />
       )}

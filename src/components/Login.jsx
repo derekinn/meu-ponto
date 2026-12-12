@@ -5,7 +5,7 @@ import Marca from './Marca';
 export default function Login({
   email, setEmail, senha, setSenha,
   criandoConta, setCriandoConta,
-  valorDia, setValorDia, valorHora, setValorHora,
+  salario, setSalario,
   erro, enviando, onEnviar,
   escuro, onTema,
 }) {
@@ -42,22 +42,12 @@ export default function Login({
             </label>
 
             {criandoConta && (
-              <fieldset className="pt-1">
-                <legend className="text-sm font-semibold">Valores do seu contrato</legend>
-                <div className="mt-2 grid grid-cols-2 gap-5">
-                  <label className="block">
-                    <span className="text-sm text-tinta-suave">Valor do dia (R$)</span>
-                    <input type="text" inputMode="decimal" value={valorDia}
-                      onChange={(e) => setValorDia(e.target.value)} className="campo numeros" />
-                  </label>
-                  <label className="block">
-                    <span className="text-sm text-tinta-suave">Valor da hora (R$)</span>
-                    <input type="text" inputMode="decimal" value={valorHora}
-                      onChange={(e) => setValorHora(e.target.value)} className="campo numeros" />
-                  </label>
-                </div>
-                <p className="mt-2 text-sm text-tinta-suave">Dá para mudar depois.</p>
-              </fieldset>
+              <label className="block">
+                <span className="text-sm font-semibold">Salário mensal (R$)</span>
+                <input type="text" inputMode="decimal" value={salario}
+                  onChange={(e) => setSalario(e.target.value)} className="campo numeros" />
+                <span className="block mt-1 text-sm text-tinta-suave">Dá para mudar depois. O turno você escolhe na tela do mês.</span>
+              </label>
             )}
 
             {erro && <p role="alert" className="text-vermelho font-medium">{erro}</p>}

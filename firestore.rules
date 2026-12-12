@@ -1,0 +1,38 @@
+rules_version = '2';
+
+// Regras de acesso ao banco (Firestore).
+// Publicar: Console do Firebase > Firestore Database > Regras (colar este arquivo e clicar em Publicar)
+// ou, com o Firebase CLI: firebase deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Valores do contrato: só os campos que o app usa, com tipos e limites.
+    // (dailyValue e hourlyRate são de contas antigas e continuam aceitos.)
+    function valoresValidos(d) {
+      return d.keys().hasOnly(['salary', 'shift', 'shiftByMonth', 'dailyValue', 'hourlyRate'])
+        && (!('salary' in d) || (d.salary is number && d.salary > 0 && d.salary < 100000))
+        && (!('shift' in d) || d.shift in ['diurno', 'noturno'])
+        && (!('shiftByMonth' in d) || (d.shiftByMonth is map && d.shiftByMonth.size() <= 600));
+    }
+
+    // Cada pessoa só lê e grava os próprios dados.
+    match /artifacts/meu-ponto-oficial/users/{userId} {
+      function dono() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      match /settings/financial {
+        allow read: if dono();
+        allow create, update: if dono() && valoresValidos(request.resource.data);
+      }
+
+      // Um campo por dia ("2026-12-01"); limite de ~16 anos de dias.
+      match /timesheet/main {
+        allow read: if dono();
+        allow create, update: if dono() && request.resource.data.size() <= 6000;
+      }
+    }
+
+    // Qualquer outro caminho fica fechado (o Firestore nega o que não está liberado acima).
+  }
+}

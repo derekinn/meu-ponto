@@ -1,6 +1,6 @@
 @import "tailwindcss";
-@import "@fontsource-variable/archivo/wdth.css";
-@import "@fontsource-variable/doto/full.css";
+/* As fontes (Archivo e Doto) são importadas em main.jsx: se forem importadas aqui,
+   o Tailwind junta o CSS sem corrigir o endereço dos arquivos .woff2 e elas não carregam no site publicado. */
 
 /* Modo escuro pela classe .dark no <html> (botão da lua), não pelo sistema. */
 @custom-variant dark (&:where(.dark, .dark *));

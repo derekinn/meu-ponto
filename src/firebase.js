@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
 // Configuração pública do app web do Firebase (a proteção real são as regras do Firestore).
@@ -13,7 +13,11 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
+// Só login por e-mail e senha: sem o carregador de popup/redirect do getAuth(), que puxa
+// scripts e iframes do Google. Assim a política de segurança (CSP) do site pode ser bem fechada.
+export const auth = initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+});
 export const db = getFirestore(app);
 
 // Pasta dos dados no Firestore: artifacts/{APP_ID}/users/{uid}/...

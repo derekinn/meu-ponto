@@ -5,11 +5,13 @@
 // Não entra no site publicado (o build só usa o index.html).
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource-variable/doto/full.css';
 import './index.css';
 import Folha from './components/Folha';
 import Login from './components/Login';
 import Valores from './components/Valores';
-import { VALORES_PADRAO, DIA_VAZIO, chaveDoDia, diasDoMes, ehFimDeSemana } from './calculos';
+import { SALARIO_PADRAO, DIA_VAZIO, chaveDoDia, diasDoMes, ehFimDeSemana } from './calculos';
 
 const params = new URLSearchParams(location.search);
 
@@ -32,9 +34,11 @@ function Demo() {
   const [escuro, setEscuro] = useState(params.get('escuro') === '1');
   const [mes, setMes] = useState(() => new Date());
   const [registros, setRegistros] = useState(() => exemplo(new Date()));
+  const [turno, setTurno] = useState(params.get('turno') || 'diurno');
+  const [salario, setSalario] = useState('1.890,00');
   const [mostrarValores, setMostrarValores] = useState(params.get('tela') === 'valores');
   const [criandoConta, setCriandoConta] = useState(params.get('tela') === 'cadastro');
-  const [texto, setTexto] = useState({ email: '', senha: '', dia: '78', hora: '8,10' });
+  const [texto, setTexto] = useState({ email: '', senha: '', salario: '1.890,00' });
 
   useEffect(() => { document.documentElement.classList.toggle('dark', escuro); }, [escuro]);
 
@@ -44,8 +48,7 @@ function Demo() {
         email={texto.email} setEmail={(email) => setTexto({ ...texto, email })}
         senha={texto.senha} setSenha={(senha) => setTexto({ ...texto, senha })}
         criandoConta={criandoConta} setCriandoConta={setCriandoConta}
-        valorDia={texto.dia} setValorDia={(dia) => setTexto({ ...texto, dia })}
-        valorHora={texto.hora} setValorHora={(hora) => setTexto({ ...texto, hora })}
+        salario={texto.salario} setSalario={(salario) => setTexto({ ...texto, salario })}
         erro={params.get('erro') ? 'E-mail ou senha incorretos.' : ''} enviando={false}
         onEnviar={(e) => e.preventDefault()}
         escuro={escuro} onTema={() => setEscuro(!escuro)}
@@ -68,7 +71,8 @@ function Demo() {
         email="teste@exemplo.com"
         mes={mes} onMudarMes={(n) => setMes(new Date(mes.getFullYear(), mes.getMonth() + n, 1))}
         onIrParaHoje={() => setMes(new Date())}
-        registros={registros} valores={VALORES_PADRAO}
+        registros={registros} valores={{ salary: SALARIO_PADRAO }}
+        turno={turno} onTurno={setTurno}
         onMarcar={marcar}
         onNota={(data, notes) => setRegistros({ ...registros, [chaveDoDia(data)]: { ...(registros[chaveDoDia(data)] || DIA_VAZIO), notes } })}
         onNotaSalvar={() => {}}
@@ -77,7 +81,7 @@ function Demo() {
         onValores={() => setMostrarValores(true)} onSair={() => {}}
       />
       {mostrarValores && (
-        <Valores valorDia="78" setValorDia={() => {}} valorHora="8,10" setValorHora={() => {}}
+        <Valores salario={salario} setSalario={setSalario}
           erro="" onSalvar={() => setMostrarValores(false)} onFechar={() => setMostrarValores(false)} />
       )}
     </>

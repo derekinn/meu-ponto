@@ -1,8 +1,9 @@
 import { ChevronLeft, ChevronRight, LogOut, Moon, Settings, Sun } from 'lucide-react';
 import Marca from './Marca';
 import {
-  DIA_VAZIO, DIAS_SEMANA, MESES, TAXA_DESCONTO,
-  chaveDoDia, diasDoMes, ehFimDeSemana, horas, horasExtras, moeda, resumoDoMes, valorDoDia,
+  DIA_VAZIO, DIAS_SEMANA, HORAS_DIA_NORMAL, MESES, TURNOS,
+  chaveDoDia, diaNormal, diasDoMes, ehFimDeSemana, horas, horasExtras, moeda, resumoDoMes,
+  valorDaExtra, valorDoDia,
 } from '../calculos';
 
 const TEXTO_SALVAR = {
@@ -14,13 +15,15 @@ const TEXTO_SALVAR = {
 // Tela principal: resumo do mês e a folha com um dia por linha.
 export default function Folha({
   email, mes, onMudarMes, onIrParaHoje,
-  registros, valores, onMarcar, onNota, onNotaSalvar,
+  registros, valores, turno, onTurno, onMarcar, onNota, onNotaSalvar,
   estadoSalvar, escuro, onTema, onValores, onSair,
 }) {
   const ano = mes.getFullYear();
   const numeroMes = mes.getMonth();
   const dias = diasDoMes(ano, numeroMes);
-  const resumo = resumoDoMes(dias, registros, valores);
+  const resumo = resumoDoMes(dias, registros, valores, turno);
+  const regras = TURNOS[turno];
+  const diaPadrao = diaNormal(turno, valores);
 
   const hoje = new Date();
   const chaveHoje = chaveDoDia(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()));
@@ -69,6 +72,20 @@ export default function Folha({
             </button>
           )}
 
+          <fieldset className="mt-5">
+            <legend className="text-tinta-suave">Turno neste mês</legend>
+            <div role="radiogroup" aria-label="Turno neste mês"
+              className="mt-2 grid grid-cols-2 gap-1 p-1 rounded-md border border-linha bg-papel">
+              {Object.entries(TURNOS).map(([id, t]) => (
+                <button key={id} type="button" role="radio" aria-checked={turno === id} onClick={() => onTurno(id)}
+                  className={`rounded px-3 py-2 text-left ${turno === id ? 'bg-verde text-sobre-verde' : 'hover:bg-fds'}`}>
+                  <span className="block font-semibold">{t.nome}</span>
+                  <span className={`block text-sm numeros ${turno === id ? '' : 'text-tinta-suave'}`}>{t.horario}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
           <p className="mt-6 text-tinta-suave">Líquido do mês</p>
           <p className="mt-2 flex items-start gap-1.5 whitespace-nowrap">
             <span className="estreito text-xl font-bold mt-1">R$</span>
@@ -81,10 +98,33 @@ export default function Folha({
               <dd className="numeros font-semibold">R$ {moeda(resumo.bruto)}</dd>
             </div>
             <div className="flex justify-between py-1.5 border-t border-linha">
-              <dt className="text-tinta-suave">Desconto de {Math.round(TAXA_DESCONTO * 100)}%</dt>
-              <dd className="numeros font-semibold">− R$ {moeda(resumo.desconto)}</dd>
+              <dt className="text-tinta-suave">
+                INSS{resumo.inss > 0 && <span className="numeros"> ({horas(resumo.aliquotaInss * 100)}%)</span>}
+              </dt>
+              <dd className="numeros font-semibold">− R$ {moeda(resumo.inss)}</dd>
             </div>
           </dl>
+
+          <div className="mt-5 bg-papel border border-linha rounded-md px-4 pt-3 pb-3.5">
+            <p className="text-tinta-suave">Valor do dia normal</p>
+            <p className="estreito numeros text-3xl font-bold mt-0.5">R$ {moeda(diaPadrao.total)}</p>
+            <dl className="mt-2 text-sm">
+              <div className="flex justify-between py-0.5">
+                <dt className="text-tinta-suave">{horas(HORAS_DIA_NORMAL)} h × R$ {moeda(diaPadrao.hora)}</dt>
+                <dd className="numeros">R$ {moeda(diaPadrao.salario)}</dd>
+              </div>
+              {diaPadrao.adicionalNoturno > 0 && (
+                <div className="flex justify-between py-0.5">
+                  <dt className="text-tinta-suave">Adicional noturno</dt>
+                  <dd className="numeros">R$ {moeda(diaPadrao.adicionalNoturno)}</dd>
+                </div>
+              )}
+              <div className="flex justify-between pt-1.5 mt-1.5 border-t border-linha">
+                <dt className="text-tinta-suave">Extra das {regras.extra.horario}</dt>
+                <dd className="numeros font-semibold text-vermelho">R$ {moeda(valorDaExtra(turno, valores))}</dd>
+              </div>
+            </dl>
+          </div>
 
           <dl className="mt-5 grid grid-cols-2 lg:grid-cols-1 gap-x-6 text-[0.95rem]">
             <div className="flex justify-between py-1.5 border-t border-linha">
@@ -92,7 +132,7 @@ export default function Folha({
               <dd className="numeros font-semibold text-roxo">{resumo.diasNormais}</dd>
             </div>
             <div className="flex justify-between py-1.5 border-t border-linha">
-              <dt className="text-tinta-suave">Extras até 05h</dt>
+              <dt className="text-tinta-suave">Extras {regras.extra.rotulo.toLowerCase()}</dt>
               <dd className="numeros font-semibold text-vermelho">{resumo.diasExtra}</dd>
             </div>
             <div className="flex justify-between py-1.5 border-t border-linha">
@@ -127,8 +167,8 @@ export default function Folha({
               const registro = registros[chave] || DIA_VAZIO;
               const fds = ehFimDeSemana(data);
               const ehHoje = chave === chaveHoje;
-              const valor = valorDoDia(data, registro, valores);
-              const extra = horasExtras(data, registro);
+              const valor = valorDoDia(data, registro, valores, turno);
+              const extra = horasExtras(data, registro, turno);
               const dia = data.getDate();
               // Cada carimbo sai um pouco torto, de um jeito diferente por dia.
               const giro = `${((dia * 7) % 5 - 2) * 0.9}deg`;
@@ -156,7 +196,7 @@ export default function Folha({
                           Normal
                         </Carimbo>
                         <Carimbo extra marcado={registro.overtime} onClick={() => onMarcar(data, 'overtime')}>
-                          Até 05h
+                          {regras.extra.rotulo}
                         </Carimbo>
                       </>
                     )}
@@ -171,7 +211,7 @@ export default function Folha({
                   </span>
 
                   <div className="dia-nota">
-                    <input type="text" value={registro.notes || ''}
+                    <input type="text" value={registro.notes || ''} maxLength={200}
                       aria-label={`Anotação do dia ${dia}`}
                       onChange={(e) => onNota(data, e.target.value)}
                       onBlur={(e) => onNotaSalvar(data, e.target.value)}
