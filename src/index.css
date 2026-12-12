@@ -1,1 +1,259 @@
 @import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/doto/full.css";
+
+/* Modo escuro pela classe .dark no <html> (botão da lua), não pelo sistema. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  Ideia do visual: um cartão de ponto de papel.
+  - "tinta" é a cor do formulário impresso;
+  - roxo e vermelho são as tintas de carimbo (vermelho = hora extra, como no relógio de ponto).
+  Todas as cores ficam aqui; o modo escuro só troca os valores.
+*/
+:root {
+  --mesa: #e3e8e4;         /* fundo da página */
+  --papel: #fcfcf9;        /* o cartão */
+  --tinta: #1d3b31;        /* texto principal */
+  --tinta-suave: #5a6e64;  /* texto secundário */
+  --linha: #cfd8d2;        /* linhas do formulário */
+  --verde: #2b6b53;        /* tinta do formulário, botões */
+  --sobre-verde: #fcfcf9;  /* texto em cima do verde */
+  --roxo: #5b3fa6;         /* carimbo do dia normal */
+  --vermelho: #c22f3a;     /* carimbo de extra */
+  --fds: #f0f3f0;          /* linhas de sábado e domingo */
+  color-scheme: light;
+}
+
+.dark {
+  --mesa: #0f1714;
+  --papel: #16211d;
+  --tinta: #e3ece7;
+  --tinta-suave: #93a69c;
+  --linha: #2b3a33;
+  --verde: #7cc4a5;
+  --sobre-verde: #0f1714;
+  --roxo: #ae9df5;
+  --vermelho: #ff7d83;
+  --fds: #1b2823;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --font-relogio: "Doto Variable", ui-monospace, monospace;
+
+  --color-mesa: var(--mesa);
+  --color-papel: var(--papel);
+  --color-tinta: var(--tinta);
+  --color-tinta-suave: var(--tinta-suave);
+  --color-linha: var(--linha);
+  --color-verde: var(--verde);
+  --color-sobre-verde: var(--sobre-verde);
+  --color-roxo: var(--roxo);
+  --color-vermelho: var(--vermelho);
+  --color-fds: var(--fds);
+}
+
+@layer base {
+  html {
+    background: var(--mesa);
+    color: var(--tinta);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100dvh;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--verde);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Títulos em Archivo estreita. */
+  .estreito {
+    font-stretch: 78%;
+  }
+
+  /* Números alinhados em coluna. */
+  .numeros {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* O valor líquido, impresso como pelo relógio de ponto. */
+  .impressao {
+    font-family: var(--font-relogio);
+    font-weight: 900;
+    font-variation-settings: "ROND" 100;
+    line-height: 1;
+  }
+
+  /* Campo de formulário: só a linha de baixo, como num formulário impresso. */
+  .campo {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    border-bottom: 1.5px solid var(--linha);
+    padding: 0.5rem 0 0.4rem;
+    font-size: 1rem;
+    color: var(--tinta);
+    border-radius: 0;
+  }
+  .campo:focus {
+    outline: none;
+    border-bottom-color: var(--verde);
+  }
+
+  .botao {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0 1.25rem;
+    border-radius: 6px;
+    font-weight: 650;
+    background: var(--verde);
+    color: var(--sobre-verde);
+  }
+  .botao:hover {
+    filter: brightness(1.08);
+  }
+  .botao-leve {
+    background: transparent;
+    color: var(--tinta);
+    border: 1.5px solid var(--linha);
+  }
+
+  .icone {
+    display: inline-grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 6px;
+    color: var(--tinta-suave);
+  }
+  .icone:hover {
+    color: var(--tinta);
+    background: color-mix(in oklab, var(--tinta) 7%, transparent);
+  }
+
+  /* --- Linha de cada dia --- */
+  .dia {
+    display: grid;
+    grid-template-columns: 2.75rem 1fr auto;
+    grid-template-areas:
+      "data marcas valor"
+      "data nota   extra";
+    column-gap: 0.75rem;
+    row-gap: 0.2rem;
+    align-items: center;
+    padding: 0.7rem 1rem 0.55rem;
+    border-top: 1px solid var(--linha);
+  }
+  .dia.fds {
+    background: var(--fds);
+  }
+  .dia.hoje {
+    box-shadow: inset 3px 0 0 var(--verde);
+  }
+  .dia-data { grid-area: data; align-self: start; }
+  .dia-marcas { grid-area: marcas; }
+  .dia-extra { grid-area: extra; text-align: right; }
+  .dia-valor { grid-area: valor; text-align: right; }
+  .dia-nota { grid-area: nota; }
+
+  .dia-cabecalho {
+    display: none;
+  }
+
+  @media (min-width: 48rem) {
+    .dia,
+    .dia-cabecalho {
+      grid-template-columns: 4.75rem 13.5rem 3.75rem 6.25rem 1fr;
+      grid-template-areas: "data marcas extra valor nota";
+      column-gap: 1rem;
+      padding: 0.55rem 1.25rem;
+    }
+    .dia-data {
+      align-self: center;
+      display: flex;
+      align-items: baseline;
+      gap: 0.4rem;
+    }
+    .dia-cabecalho {
+      display: grid;
+      align-items: end;
+      padding-top: 0.9rem;
+      padding-bottom: 0.5rem;
+    }
+  }
+
+  /* Anotação do dia: uma linha pontilhada para escrever. */
+  .nota {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px dotted var(--linha);
+    padding: 0.2rem 0;
+    font-size: 1rem; /* 16px: evita o zoom automático do iPhone */
+    color: var(--tinta-suave);
+  }
+  .nota:focus {
+    outline: none;
+    color: var(--tinta);
+    border-bottom: 1px solid var(--verde);
+  }
+  @media (min-width: 48rem) {
+    .nota { font-size: 0.875rem; }
+  }
+
+  /* --- Carimbos (marcações do dia) --- */
+  .carimbo {
+    --tinta-carimbo: var(--roxo);
+    min-height: 2.5rem;
+    padding: 0 0.7rem;
+    border: 1.5px dashed var(--linha);
+    border-radius: 4px;
+    font-size: 0.875rem;
+    font-weight: 550;
+    font-stretch: 85%;
+    color: var(--tinta-suave);
+    background: transparent;
+    white-space: nowrap;
+  }
+  .carimbo:hover {
+    border-color: var(--tinta-suave);
+    color: var(--tinta);
+  }
+  .carimbo.extra {
+    --tinta-carimbo: var(--vermelho);
+  }
+  .carimbo[aria-pressed="true"] {
+    color: var(--tinta-carimbo);
+    border: 2px solid var(--tinta-carimbo);
+    background: color-mix(in oklab, var(--tinta-carimbo) 9%, transparent);
+    font-weight: 760;
+    transform: rotate(var(--giro, -1.5deg));
+  }
+}
+
+/* O "baque" do carimbo só quando a pessoa marca (a classe é posta no clique). */
+@media (prefers-reduced-motion: no-preference) {
+  .carimbo.batendo[aria-pressed="true"] {
+    animation: carimbar 200ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+}
+@keyframes carimbar {
+  from {
+    transform: rotate(var(--giro, -1.5deg)) scale(1.25);
+    opacity: 0.3;
+  }
+  to {
+    transform: rotate(var(--giro, -1.5deg)) scale(1);
+    opacity: 1;
+  }
+}
