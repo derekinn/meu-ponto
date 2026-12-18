@@ -7,11 +7,11 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/doto/full.css';
-import './index.css';
-import Folha from './components/Folha';
-import Login from './components/Login';
-import Valores from './components/Valores';
-import { SALARIO_PADRAO, DIA_VAZIO, chaveDoDia, diasDoMes, ehFimDeSemana } from './calculos';
+import '../styles/index.css';
+import Folha from '../components/folha/Folha';
+import Login from '../components/auth/Login';
+import Valores from '../components/valores/Valores';
+import { SALARIO_PADRAO, DIA_VAZIO, chaveDoDia, diasDoMes, ehFimDeSemana } from '../domain';
 
 const params = new URLSearchParams(location.search);
 

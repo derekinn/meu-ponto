@@ -1,10 +1,10 @@
 import { ChevronLeft, ChevronRight, LogOut, Moon, Settings, Sun } from 'lucide-react';
-import Marca from './Marca';
+import Marca from '../ui/Marca';
 import {
   DIA_VAZIO, DIAS_SEMANA, HORAS_DIA_NORMAL, MESES, TURNOS,
   chaveDoDia, diaNormal, diasDoMes, ehFimDeSemana, horas, horasExtras, moeda, resumoDoMes,
   valorDaExtra, valorDoDia,
-} from '../calculos';
+} from '../../domain';
 
 const TEXTO_SALVAR = {
   salvando: 'Salvando…',

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
-import { HORAS_NO_MES, lerNumero, moeda } from '../calculos';
+import { HORAS_NO_MES, lerNumero, moeda } from '../../domain';
 
 // Janela para mudar o salário (a hora sai dele: salário ÷ 220 h).
 export default function Valores({ salario, setSalario, erro, onSalvar, onFechar }) {

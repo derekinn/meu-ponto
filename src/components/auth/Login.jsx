@@ -1,5 +1,5 @@
 import { Moon, Sun } from 'lucide-react';
-import Marca from './Marca';
+import Marca from '../ui/Marca';
 
 // Tela de entrada e de criação de conta.
 export default function Login({

@@ -1,16 +1,54 @@
-# React + Vite
+# Meu ponto
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Cartão de ponto mensal com cálculo de salário, horas extras, adicional noturno e INSS.
+React 19 + Vite + Tailwind 4, com login e dados no Firebase (Auth + Firestore) e deploy na Vercel.
 
-Currently, two official plugins are available:
+## Rodar
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build
+npm run lint
+```
 
-## React Compiler
+Para ver as telas sem Firebase e sem login (dados de exemplo): `http://localhost:5173/demo.html?tela=login`
+(também `cadastro`, `valores`, e `&escuro=1`). A demo não entra no build publicado.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Estrutura
 
-## Expanding the ESLint configuration
+```
+src/
+  main.jsx            entrada do app
+  App.jsx             só monta os hooks e escolhe a tela (Login ou Folha)
+  domain/             regras de negócio puras (sem React, sem Firebase)
+    constantes.js       salário padrão, adicionais, meses, limites
+    turnos.js           turnos diurno/noturno e turno de cada mês
+    datas.js            chaves de dia/mês, fim de semana, dias do mês
+    inss.js             tabelas e cálculo progressivo do INSS
+    pagamento.js        valor da hora, do dia, das extras e resumo do mês
+    formatacao.js       moeda, horas e leitura de números em pt-BR
+    index.js            reexporta tudo: import { moeda } from '../domain'
+  services/           acesso ao Firebase (nenhum componente fala direto com ele)
+    auth.js             login, cadastro e saída
+    firestore.js        caminhos e leitura/gravação dos valores e do ponto
+  hooks/              estado e lógica de tela
+    useUsuario.js       quem está logado
+    usePonto.js         dias marcados, notas e estado de salvamento
+    useValores.js       salário e turno
+    useLogin.js         formulário de login/cadastro
+    useTema.js          tema escuro
+  components/
+    auth/Login.jsx
+    folha/Folha.jsx
+    valores/Valores.jsx
+    ui/Marca.jsx        peças visuais reutilizáveis
+  lib/firebase.js     inicialização do Firebase
+  styles/index.css    Tailwind e tema
+  dev/demo.jsx        página de demonstração (só desenvolvimento)
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Onde mexer:
+- Mudou a tabela do INSS ou uma regra de pagamento → `src/domain/`.
+- Mudou onde/como os dados são salvos → `src/services/firestore.js` (e `firestore.rules`).
+- Mudou o visual → `src/components/` e `src/styles/`.
