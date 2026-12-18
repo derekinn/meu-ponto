@@ -1,10 +1,10 @@
 // Constantes das regras de cálculo do ponto.
-// Hora = salário ÷ 200 h. Dia normal = 8,8 h (07:12 às 17:00 menos 1 h de intervalo).
+// Hora = salário ÷ 200 h. Dia normal = 8 h (07:00 às 16:00 menos 1 h de intervalo).
 // O valor do dia é só o salário das horas: sem DSR, 13º e férias.
 
 export const SALARIO_PADRAO = 1890.00;
 export const HORAS_NO_MES = 200;
-export const HORAS_DIA_NORMAL = 8.8;
+export const HORAS_DIA_NORMAL = 8;
 
 export const ADICIONAL_NOTURNO = 0.20; // 20%
 // Extras de dia de semana: as 2 primeiras horas com 50% e as 2 últimas com 60%.

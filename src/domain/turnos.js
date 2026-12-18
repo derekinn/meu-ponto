@@ -7,7 +7,7 @@ const horasNoturnas = (minutosNoRelogio) => minutosNoRelogio / 52.5;
 export const TURNOS = {
   diurno: {
     nome: 'Diurno',
-    horario: '07:12 às 17:00',
+    horario: '07:00 às 16:00',
     horasNoturnasDoDia: 0,
     extra: {
       rotulo: 'Até 20h',
@@ -18,13 +18,13 @@ export const TURNOS = {
   },
   noturno: {
     nome: 'Noturno',
-    horario: '17:00 às 02:23',
-    // Intervalo antes das 22:00, então tudo de 22:00 a 02:23 (4h23) é noturno.
-    horasNoturnasDoDia: horasNoturnas(4 * 60 + 23),
+    horario: '16:00 às 01:18',
+    // Intervalo antes das 22:00, então tudo de 22:00 a 01:18 (3h18) é noturno.
+    horasNoturnasDoDia: horasNoturnas(3 * 60 + 18),
     extra: {
-      rotulo: 'Até 05h53',
-      horario: '02:23 às 05:53',
-      horas: HORAS_EXTRA_SEMANA, // 4 horas reduzidas a partir das 02:23, todas noturnas
+      rotulo: 'Até 04h48',
+      horario: '01:18 às 04:48',
+      horas: HORAS_EXTRA_SEMANA, // 4 horas reduzidas (3h30 no relógio) a partir da 01:18, todas noturnas
       noturna: true,
     },
   },
