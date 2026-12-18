@@ -136,7 +136,7 @@ export default function Folha({
               <dd className="numeros font-semibold text-vermelho">{resumo.diasExtra}</dd>
             </div>
             <div className="flex justify-between py-1.5 border-t border-linha">
-              <dt className="text-tinta-suave">Fins de semana</dt>
+              <dt className="text-tinta-suave">Fins de semana e feriados</dt>
               <dd className="numeros font-semibold text-vermelho">{resumo.fimDeSemana}</dd>
             </div>
             <div className="flex justify-between py-1.5 border-t border-linha">
@@ -174,7 +174,7 @@ export default function Folha({
               const giro = `${((dia * 7) % 5 - 2) * 0.9}deg`;
 
               return (
-                <li key={chave} className={`dia ${fds ? 'fds' : ''} ${ehHoje ? 'hoje' : ''}`}
+                <li key={chave} className={`dia ${fds || registro.holiday ? 'fds' : ''} ${ehHoje ? 'hoje' : ''}`}
                   aria-current={ehHoje ? 'date' : undefined}>
                   <div className="dia-data leading-none">
                     <span className={`block estreito numeros text-2xl font-bold ${ehHoje ? 'text-verde' : ''}`}>
@@ -197,6 +197,9 @@ export default function Folha({
                         </Carimbo>
                         <Carimbo extra marcado={registro.overtime} onClick={() => onMarcar(data, 'overtime')}>
                           {regras.extra.rotulo}
+                        </Carimbo>
+                        <Carimbo extra marcado={registro.holiday} onClick={() => onMarcar(data, 'holiday')}>
+                          Feriado
                         </Carimbo>
                       </>
                     )}

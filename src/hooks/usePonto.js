@@ -35,7 +35,7 @@ export function usePonto(usuario) {
 
   const marcar = (data, campo) => {
     const fds = ehFimDeSemana(data);
-    if ((campo === 'overtime' || campo === 'worked') && fds) return;
+    if ((campo === 'overtime' || campo === 'worked' || campo === 'holiday') && fds) return;
 
     const chave = chaveDoDia(data);
     const atual = registros[chave] || DIA_VAZIO;
@@ -44,6 +44,9 @@ export function usePonto(usuario) {
     // Marcar a extra já conta o dia normal; desmarcar o normal tira a extra.
     if (campo === 'overtime' && ligado) registro.worked = true;
     if (campo === 'worked' && !ligado) registro.overtime = false;
+    // Feriado trabalhado paga como fim de semana: não soma com o dia normal nem com a extra.
+    if (campo === 'holiday' && ligado) { registro.worked = false; registro.overtime = false; }
+    if ((campo === 'worked' || campo === 'overtime') && ligado) registro.holiday = false;
 
     const novos = { ...registros, [chave]: registro };
     setRegistros(novos);

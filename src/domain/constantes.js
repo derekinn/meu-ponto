@@ -11,7 +11,7 @@ export const ADICIONAL_NOTURNO = 0.20; // 20%
 export const FAIXAS_EXTRA = [{ horas: 2, adicional: 0.50 }, { horas: 2, adicional: 0.60 }];
 export const HORAS_EXTRA_SEMANA = FAIXAS_EXTRA.reduce((soma, faixa) => soma + faixa.horas, 0);
 
-// Sábado, domingo e feriado: 100% de adicional.
+// Sábado, domingo e feriado: 100% de adicional (feriado = dia de semana marcado como "holiday").
 export const ADICIONAL_FIM_DE_SEMANA = 1.00;
 export const HORAS_FIM_DE_SEMANA = 7.5;
 
@@ -19,7 +19,7 @@ export const HORAS_FIM_DE_SEMANA = 7.5;
 export const SALARIO_MAXIMO = 100000;
 export const salarioValido = (valor) => valor > 0 && valor < SALARIO_MAXIMO;
 
-export const DIA_VAZIO = { worked: false, overtime: false, weekendWork: false, notes: '' };
+export const DIA_VAZIO = { worked: false, overtime: false, weekendWork: false, holiday: false, notes: '' };
 
 export const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 export const DIAS_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];

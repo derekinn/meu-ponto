@@ -62,6 +62,8 @@ function Demo() {
     const registro = { ...atual, [campo]: !atual[campo] };
     if (campo === 'overtime' && registro.overtime) registro.worked = true;
     if (campo === 'worked' && !registro.worked) registro.overtime = false;
+    if (campo === 'holiday' && registro.holiday) { registro.worked = false; registro.overtime = false; }
+    if ((campo === 'worked' || campo === 'overtime') && registro[campo]) registro.holiday = false;
     setRegistros({ ...registros, [chave]: registro });
   };
 

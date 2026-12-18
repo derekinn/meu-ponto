@@ -24,6 +24,10 @@ export function valorDaExtra(turno, valores) {
   return extra.noturna ? comAdicional + extra.horas * hora * ADICIONAL_NOTURNO : comAdicional;
 }
 
+// Trabalho em sábado/domingo (marcado como fim de semana) ou em feriado de dia de semana.
+export const trabalhouEmFolga = (data, registro) =>
+  !!registro && (ehFimDeSemana(data) ? !!registro.weekendWork : !!registro.holiday);
+
 export function valorDoDia(data, registro, valores, turno) {
   if (!registro) return 0;
   const diaSemana = data.getDay();
@@ -32,14 +36,14 @@ export function valorDoDia(data, registro, valores, turno) {
   const hora = valorDaHora(valores);
   let total = 0;
 
-  // Sábado e domingo valem igual: 100% de adicional em todas as horas.
-  if (registro.weekendWork && (sabado || domingo)) {
+  // Sábado, domingo e feriado valem igual: 100% de adicional em todas as horas.
+  if (trabalhouEmFolga(data, registro)) {
     const fator = 1 + ADICIONAL_FIM_DE_SEMANA;
     const adicionalNoturno = 1.5 * hora * fator * ADICIONAL_NOTURNO;
     total += HORAS_FIM_DE_SEMANA * hora * fator + adicionalNoturno;
   }
 
-  if (!sabado && !domingo) {
+  if (!sabado && !domingo && !registro.holiday) {
     if (registro.worked) total += diaNormal(turno, valores).total;
     if (registro.overtime) total += valorDaExtra(turno, valores);
   }
@@ -49,7 +53,7 @@ export function valorDoDia(data, registro, valores, turno) {
 export function valorSoDaExtra(data, registro, valores, turno) {
   if (!registro) return 0;
   const total = valorDoDia(data, registro, valores, turno);
-  if (!registro.weekendWork && registro.worked) {
+  if (!trabalhouEmFolga(data, registro) && registro.worked) {
     return Math.max(0, total - diaNormal(turno, valores).total);
   }
   return total;
@@ -58,18 +62,18 @@ export function valorSoDaExtra(data, registro, valores, turno) {
 // Horas extras pagas no dia (hora noturna já conta reduzida).
 export function horasExtras(data, registro, turno) {
   if (!registro) return 0;
-  const fds = ehFimDeSemana(data);
-  if (fds && registro.weekendWork) return HORAS_FIM_DE_SEMANA;
-  if (!fds && registro.overtime) return TURNOS[turno].extra.horas;
+  if (trabalhouEmFolga(data, registro)) return HORAS_FIM_DE_SEMANA;
+  if (!ehFimDeSemana(data) && registro.overtime) return TURNOS[turno].extra.horas;
   return 0;
 }
 
 export function resumoDoMes(dias, registros, valores, turno) {
   const resumo = dias.reduce((acc, dia) => {
     const registro = registros[chaveDoDia(dia)];
-    if (registro?.worked) acc.diasNormais++;
-    if (registro?.overtime) acc.diasExtra++;
-    if (registro?.weekendWork) acc.fimDeSemana++;
+    const folga = trabalhouEmFolga(dia, registro);
+    if (registro?.worked && !folga) acc.diasNormais++;
+    if (registro?.overtime && !folga) acc.diasExtra++;
+    if (folga) acc.fimDeSemana++; // fim de semana ou feriado
     acc.bruto += valorDoDia(dia, registro, valores, turno);
     acc.horasExtras += horasExtras(dia, registro, turno);
     acc.valorExtras += valorSoDaExtra(dia, registro, valores, turno);
