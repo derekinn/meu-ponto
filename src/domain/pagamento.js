@@ -1,5 +1,5 @@
 import {
-  ADICIONAL_EXTRA, ADICIONAL_NOTURNO, HORAS_DIA_NORMAL, HORAS_FIM_DE_SEMANA, HORAS_NO_MES, SALARIO_PADRAO,
+  ADICIONAL_FIM_DE_SEMANA, ADICIONAL_NOTURNO, FAIXAS_EXTRA, HORAS_DIA_NORMAL, HORAS_FIM_DE_SEMANA, HORAS_NO_MES, SALARIO_PADRAO,
 } from './constantes';
 import { chaveDoDia, ehFimDeSemana } from './datas';
 import { calcularInss } from './inss';
@@ -16,11 +16,12 @@ export function diaNormal(turno, valores) {
   return { hora, salario, adicionalNoturno, total: salario + adicionalNoturno };
 }
 
+// Extra de dia de semana: 2 h a 50% + 2 h a 60%; no turno noturno soma o adicional noturno (20% da hora) em cada hora.
 export function valorDaExtra(turno, valores) {
   const hora = valorDaHora(valores);
   const extra = TURNOS[turno].extra;
-  const comAdicional = extra.horas * hora * (1 + ADICIONAL_EXTRA);
-  return extra.noturna ? comAdicional * (1 + ADICIONAL_NOTURNO) : comAdicional;
+  const comAdicional = FAIXAS_EXTRA.reduce((soma, faixa) => soma + faixa.horas * hora * (1 + faixa.adicional), 0);
+  return extra.noturna ? comAdicional + extra.horas * hora * ADICIONAL_NOTURNO : comAdicional;
 }
 
 export function valorDoDia(data, registro, valores, turno) {
@@ -31,14 +32,11 @@ export function valorDoDia(data, registro, valores, turno) {
   const hora = valorDaHora(valores);
   let total = 0;
 
-  // Fim de semana: mesmas regras de antes, com a hora nova.
+  // Sábado e domingo valem igual: 100% de adicional em todas as horas.
   if (registro.weekendWork && (sabado || domingo)) {
-    const adicionalNoturno = 1.5 * hora * 2.0 * ADICIONAL_NOTURNO;
-    if (sabado) {
-      total += 2 * hora * 1.5 + 2 * hora * 1.6 + 3.5 * hora * 2.0 + adicionalNoturno;
-    } else {
-      total += 7.5 * hora * 2.0 + adicionalNoturno;
-    }
+    const fator = 1 + ADICIONAL_FIM_DE_SEMANA;
+    const adicionalNoturno = 1.5 * hora * fator * ADICIONAL_NOTURNO;
+    total += HORAS_FIM_DE_SEMANA * hora * fator + adicionalNoturno;
   }
 
   if (!sabado && !domingo) {
