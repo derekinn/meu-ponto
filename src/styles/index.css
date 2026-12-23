@@ -249,6 +249,13 @@
     border-color: var(--tinta-suave);
     color: var(--tinta);
   }
+  .carimbo:disabled {
+    border-color: var(--linha);
+    color: var(--tinta-suave);
+    opacity: 0.45;
+    text-decoration: line-through;
+    cursor: not-allowed;
+  }
   .carimbo.extra {
     --tinta-carimbo: var(--vermelho);
   }

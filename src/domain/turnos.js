@@ -10,6 +10,7 @@ export const TURNOS = {
     horario: '07:00 às 16:00',
     horasNoturnasDoDia: 0,
     extra: {
+      ativa: true, // false desativa o botão (dias já marcados continuam valendo)
       rotulo: 'Até 20h',
       horario: '16:00 às 20:00',
       horas: HORAS_EXTRA_SEMANA, // 16:00 às 20:00
@@ -22,6 +23,7 @@ export const TURNOS = {
     // Intervalo antes das 22:00, então tudo de 22:00 a 01:18 (3h18) é noturno.
     horasNoturnasDoDia: horasNoturnas(3 * 60 + 18),
     extra: {
+      ativa: false, // sem hora extra noturna em dia de semana desde dez/2026
       rotulo: 'Até 05h',
       horario: '01:18 às 05:00',
       horas: HORAS_EXTRA_SEMANA, // paga 4 horas, todas noturnas (quem faz a extra trabalha das 16:30 às 05:00)

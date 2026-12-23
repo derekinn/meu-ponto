@@ -224,7 +224,8 @@ export default function Folha({
                         <Carimbo marcado={registro.worked} onClick={() => onMarcar(data, 'worked')}>
                           Normal
                         </Carimbo>
-                        <Carimbo extra marcado={registro.overtime} onClick={() => onMarcar(data, 'overtime')}>
+                        {/* Extra desativada: não dá para marcar, mas um dia já marcado ainda pode ser desmarcado. */}
+                        <Carimbo extra marcado={registro.overtime} desativado={!regras.extra.ativa && !registro.overtime} onClick={() => onMarcar(data, 'overtime')}>
                           {regras.extra.rotulo}
                         </Carimbo>
                         <Carimbo extra marcado={registro.holiday} onClick={() => onMarcar(data, 'holiday')}>
@@ -270,7 +271,7 @@ export default function Folha({
   );
 }
 
-function Carimbo({ marcado, extra = false, onClick, children }) {
+function Carimbo({ marcado, extra = false, desativado = false, onClick, children }) {
   const clicar = (e) => {
     // Classe só para a animação de "carimbar"; sai quando a animação termina.
     const botao = e.currentTarget;
@@ -281,7 +282,8 @@ function Carimbo({ marcado, extra = false, onClick, children }) {
     onClick();
   };
   return (
-    <button type="button" aria-pressed={!!marcado} onClick={clicar} className={`carimbo ${extra ? 'extra' : ''}`}>
+    <button type="button" aria-pressed={!!marcado} onClick={clicar} disabled={desativado}
+      title={desativado ? 'Sem hora extra neste turno' : undefined} className={`carimbo ${extra ? 'extra' : ''}`}>
       {children}
     </button>
   );
