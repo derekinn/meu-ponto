@@ -18,9 +18,9 @@ export const TURNOS = {
   },
   noturno: {
     nome: 'Noturno',
-    horario: '16:30 às 01:18',
-    // Intervalo antes das 22:00, então tudo de 22:00 a 01:18 (3h18) é noturno.
-    horasNoturnasDoDia: horasNoturnas(3 * 60 + 18),
+    horario: '16:00 às 00:00',
+    // Intervalo antes das 22:00, então tudo de 22:00 a 00:00 (2 h) é noturno.
+    horasNoturnasDoDia: horasNoturnas(2 * 60),
     extra: {
       rotulo: 'Até 04h48',
       horario: '01:18 às 04:48',
