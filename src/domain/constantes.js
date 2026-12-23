@@ -13,7 +13,7 @@ export const HORAS_EXTRA_SEMANA = FAIXAS_EXTRA.reduce((soma, faixa) => soma + fa
 
 // Sábado, domingo e feriado: 100% de adicional (feriado = dia de semana marcado como "holiday").
 export const ADICIONAL_FIM_DE_SEMANA = 1.00;
-export const HORAS_FIM_DE_SEMANA = 7.5;
+export const HORAS_FIM_DE_SEMANA = 7.5; // no turno da noite: 16:00 às 00:00
 
 // Mesmo limite das regras do Firestore (firestore.rules).
 export const SALARIO_MAXIMO = 100000;
