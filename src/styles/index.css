@@ -128,6 +128,13 @@
     border: 1.5px solid var(--linha);
   }
 
+  .botao-pequeno {
+    min-height: 2.5rem;
+    padding: 0 0.8rem;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
   .icone {
     display: inline-grid;
     place-items: center;

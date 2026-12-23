@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight, LogOut, Moon, Settings, Sun } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronLeft, ChevronRight, Eye, EyeOff, LogOut, Moon, Settings, Sun } from 'lucide-react';
 import Marca from '../ui/Marca';
 import {
   DIA_VAZIO, DIAS_SEMANA, FAIXAS_EXTRA, HORAS_DIA_NORMAL, MESES, TURNOS,
@@ -18,6 +19,9 @@ export default function Folha({
   registros, valores, turno, onTurno, onMarcar, onNota, onNotaSalvar,
   estadoSalvar, escuro, onTema, onValores, onSair,
 }) {
+  // Começa sempre no bruto; o líquido (com o desconto do INSS) só aparece ao clicar no botão.
+  const [verLiquido, setVerLiquido] = useState(false);
+
   const ano = mes.getFullYear();
   const numeroMes = mes.getMonth();
   const dias = diasDoMes(ano, numeroMes);
@@ -88,24 +92,32 @@ export default function Folha({
             </div>
           </fieldset>
 
-          <p className="mt-6 text-tinta-suave">Líquido do mês</p>
+          <div className="mt-6 flex items-center justify-between gap-3">
+            <p className="text-tinta-suave">{verLiquido ? 'Líquido do mês' : 'Bruto do mês'}</p>
+            <button type="button" onClick={() => setVerLiquido(!verLiquido)} className="botao botao-leve botao-pequeno">
+              {verLiquido ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              {verLiquido ? 'Ocultar líquido' : 'Ver líquido'}
+            </button>
+          </div>
           <p className="mt-2 flex items-start gap-1.5 whitespace-nowrap">
             <span className="estreito text-xl font-bold mt-1">R$</span>
-            <span className="impressao numeros text-[3.4rem]">{moeda(resumo.liquido)}</span>
+            <span className="impressao numeros text-[3.4rem]">{moeda(verLiquido ? resumo.liquido : resumo.bruto)}</span>
           </p>
 
-          <dl className="mt-5 text-[0.95rem]">
-            <div className="flex justify-between py-1.5 border-t border-linha">
-              <dt className="text-tinta-suave">Bruto</dt>
-              <dd className="numeros font-semibold">R$ {moeda(resumo.bruto)}</dd>
-            </div>
-            <div className="flex justify-between py-1.5 border-t border-linha">
-              <dt className="text-tinta-suave">
-                INSS{resumo.inss > 0 && <span className="numeros"> ({horas(resumo.aliquotaInss * 100)}%)</span>}
-              </dt>
-              <dd className="numeros font-semibold">− R$ {moeda(resumo.inss)}</dd>
-            </div>
-          </dl>
+          {verLiquido && (
+            <dl className="mt-5 text-[0.95rem]">
+              <div className="flex justify-between py-1.5 border-t border-linha">
+                <dt className="text-tinta-suave">Bruto</dt>
+                <dd className="numeros font-semibold">R$ {moeda(resumo.bruto)}</dd>
+              </div>
+              <div className="flex justify-between py-1.5 border-t border-linha">
+                <dt className="text-tinta-suave">
+                  INSS{resumo.inss > 0 && <span className="numeros"> ({horas(resumo.aliquotaInss * 100)}%)</span>}
+                </dt>
+                <dd className="numeros font-semibold">− R$ {moeda(resumo.inss)}</dd>
+              </div>
+            </dl>
+          )}
 
           <div className="mt-5 bg-papel border border-linha rounded-md px-4 pt-3 pb-3.5">
             <p className="text-tinta-suave">Valor do dia normal</p>
