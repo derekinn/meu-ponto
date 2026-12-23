@@ -1,9 +1,9 @@
 import { ChevronLeft, ChevronRight, LogOut, Moon, Settings, Sun } from 'lucide-react';
 import Marca from '../ui/Marca';
 import {
-  DIA_VAZIO, DIAS_SEMANA, HORAS_DIA_NORMAL, MESES, TURNOS,
+  DIA_VAZIO, DIAS_SEMANA, FAIXAS_EXTRA, HORAS_DIA_NORMAL, MESES, TURNOS,
   chaveDoDia, diaNormal, diasDoMes, ehFimDeSemana, horas, horasExtras, moeda, resumoDoMes,
-  valorDaExtra, valorDoDia,
+  partesDaExtra, valorDoDia, valorSoDaExtra,
 } from '../../domain';
 
 const TEXTO_SALVAR = {
@@ -24,6 +24,8 @@ export default function Folha({
   const resumo = resumoDoMes(dias, registros, valores, turno);
   const regras = TURNOS[turno];
   const diaPadrao = diaNormal(turno, valores);
+  const extraPadrao = partesDaExtra(turno, valores);
+  const adicionaisDaExtra = FAIXAS_EXTRA.map((faixa) => `${horas(faixa.adicional * 100)}%`).join(' e ');
 
   const hoje = new Date();
   const chaveHoje = chaveDoDia(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()));
@@ -119,10 +121,24 @@ export default function Folha({
                   <dd className="numeros">R$ {moeda(diaPadrao.adicionalNoturno)}</dd>
                 </div>
               )}
-              <div className="flex justify-between pt-1.5 mt-1.5 border-t border-linha">
-                <dt className="text-tinta-suave">Extra das {regras.extra.horario}</dt>
-                <dd className="numeros font-semibold text-vermelho">R$ {moeda(valorDaExtra(turno, valores))}</dd>
+            </dl>
+            <p className="mt-3 pt-3 border-t border-linha text-tinta-suave">Extra das {regras.extra.horario}</p>
+            <p className="estreito numeros text-3xl font-bold mt-0.5 text-vermelho">R$ {moeda(extraPadrao.total)}</p>
+            <dl className="mt-2 text-sm">
+              <div className="flex justify-between py-0.5">
+                <dt className="text-tinta-suave">{horas(extraPadrao.horas)} h × R$ {moeda(extraPadrao.hora)}</dt>
+                <dd className="numeros">R$ {moeda(extraPadrao.horasSimples)}</dd>
               </div>
+              <div className="flex justify-between py-0.5">
+                <dt className="text-tinta-suave">Adicional de {adicionaisDaExtra}</dt>
+                <dd className="numeros">R$ {moeda(extraPadrao.adicional)}</dd>
+              </div>
+              {extraPadrao.adicionalNoturno > 0 && (
+                <div className="flex justify-between py-0.5">
+                  <dt className="text-tinta-suave">Adicional noturno</dt>
+                  <dd className="numeros">R$ {moeda(extraPadrao.adicionalNoturno)}</dd>
+                </div>
+              )}
             </dl>
           </div>
 
@@ -157,7 +173,7 @@ export default function Folha({
             <span>Dia</span>
             <span>Marcação</span>
             <span className="text-right">Extra</span>
-            <span className="text-right">Valor</span>
+            <span className="text-right">Total do dia</span>
             <span>Anotação</span>
           </div>
 
@@ -169,12 +185,13 @@ export default function Folha({
               const ehHoje = chave === chaveHoje;
               const valor = valorDoDia(data, registro, valores, turno);
               const extra = horasExtras(data, registro, turno);
+              const valorExtra = valorSoDaExtra(data, registro, valores, turno);
               const dia = data.getDate();
               // Cada carimbo sai um pouco torto, de um jeito diferente por dia.
               const giro = `${((dia * 7) % 5 - 2) * 0.9}deg`;
 
               return (
-                <li key={chave} className={`dia ${fds || registro.holiday ? 'fds' : ''} ${ehHoje ? 'hoje' : ''}`}
+                <li key={chave} className={`dia ${fds || registro.holiday ? 'fds' : ''} ${ehHoje ? 'hoje' : ''} ${extra > 0 ? 'com-extra' : ''}`}
                   aria-current={ehHoje ? 'date' : undefined}>
                   <div className="dia-data leading-none">
                     <span className={`block estreito numeros text-2xl font-bold ${ehHoje ? 'text-verde' : ''}`}>
@@ -205,12 +222,23 @@ export default function Folha({
                     )}
                   </div>
 
-                  <span className="dia-extra numeros text-sm font-semibold text-vermelho">
-                    {extra > 0 ? `+${horas(extra)} h` : ''}
+                  {/* Dia com extra: o valor da extra em destaque; o total do dia (normal + extra) mais discreto. */}
+                  <span className="dia-extra numeros text-vermelho">
+                    {extra > 0 && (
+                      <>
+                        <span className="block text-lg leading-tight font-bold">R$ {moeda(valorExtra)}</span>
+                        <span className="block text-sm leading-tight">+{horas(extra)} h</span>
+                      </>
+                    )}
                   </span>
 
-                  <span className="dia-valor numeros font-semibold">
-                    {valor > 0 ? `R$ ${moeda(valor)}` : ''}
+                  <span className={`dia-valor numeros ${extra > 0 ? 'text-tinta-suave' : 'font-semibold'}`}>
+                    {valor > 0 && (
+                      <>
+                        {extra > 0 && <span className="md:hidden">Dia: </span>}
+                        R$ {moeda(valor)}
+                      </>
+                    )}
                   </span>
 
                   <div className="dia-nota">

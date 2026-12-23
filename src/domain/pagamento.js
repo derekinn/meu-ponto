@@ -17,12 +17,17 @@ export function diaNormal(turno, valores) {
 }
 
 // Extra de dia de semana: 2 h a 50% + 2 h a 60%; no turno noturno soma o adicional noturno (20% da hora) em cada hora.
-export function valorDaExtra(turno, valores) {
+// Separado em partes para o resumo mostrar de onde sai o valor.
+export function partesDaExtra(turno, valores) {
   const hora = valorDaHora(valores);
   const extra = TURNOS[turno].extra;
-  const comAdicional = FAIXAS_EXTRA.reduce((soma, faixa) => soma + faixa.horas * hora * (1 + faixa.adicional), 0);
-  return extra.noturna ? comAdicional + extra.horas * hora * ADICIONAL_NOTURNO : comAdicional;
+  const horasSimples = extra.horas * hora;
+  const adicional = FAIXAS_EXTRA.reduce((soma, faixa) => soma + faixa.horas * hora * faixa.adicional, 0);
+  const adicionalNoturno = extra.noturna ? extra.horas * hora * ADICIONAL_NOTURNO : 0;
+  return { hora, horas: extra.horas, horasSimples, adicional, adicionalNoturno, total: horasSimples + adicional + adicionalNoturno };
 }
+
+export const valorDaExtra = (turno, valores) => partesDaExtra(turno, valores).total;
 
 // Trabalho em sábado/domingo (marcado como fim de semana) ou em feriado de dia de semana.
 export const trabalhouEmFolga = (data, registro) =>

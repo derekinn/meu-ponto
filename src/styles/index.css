@@ -154,6 +154,15 @@
     padding: 0.7rem 1rem 0.55rem;
     border-top: 1px solid var(--linha);
   }
+  /* No celular, o valor da extra fica em cima e o total do dia embaixo. */
+  .dia.com-extra {
+    grid-template-areas:
+      "data marcas extra"
+      "data nota   valor";
+  }
+  .dia.com-extra .dia-valor {
+    font-size: 0.875rem;
+  }
   .dia.fds {
     background: var(--fds);
   }
@@ -172,11 +181,15 @@
 
   @media (min-width: 48rem) {
     .dia,
+    .dia.com-extra,
     .dia-cabecalho {
-      grid-template-columns: 4.75rem 13.5rem 3.75rem 6.25rem 1fr;
+      grid-template-columns: 4.75rem 13.5rem 5.6rem 5.4rem 1fr;
       grid-template-areas: "data marcas extra valor nota";
       column-gap: 1rem;
       padding: 0.55rem 1.25rem;
+    }
+    .dia.com-extra .dia-valor {
+      font-size: 1rem;
     }
     .dia-data {
       align-self: center;
